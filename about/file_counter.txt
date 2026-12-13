@@ -5,13 +5,29 @@ What it does
 ------------
 Counts the files in a job folder and breaks them down by format type, so
 you can quickly see how many negatives, photos or slides of each kind are
-there. Nothing on disk is changed.
+there. Before counting it offers to delete duplicate "(1)" files and
+"title" files - nothing is deleted unless you click Delete.
 
 How to use it
 -------------
 1. Choose the format: Negatives, Photos or Slides.
 2. Click "Select Directory and Run" and pick the folder to analyze.
-3. Read the results in the box below.
+3. Answer the two cleanup questions (see below).
+4. Read the results in the box below.
+
+Cleanup before counting
+-----------------------
+After you pick the folder, and before anything is counted:
+1. Files whose name ends with "(1)" (e.g. "Beach (1).jpg") are counted
+   and listed. Click Delete to remove them, or Cancel to keep them.
+2. Then files whose name contains "title" (any upper/lower case, e.g.
+   "Title card.jpg") are counted the same way. Delete or Cancel.
+Deleted files go to the Recycle Bin (on a network drive Windows deletes
+them outright). If none are found, no question is asked. The top of the
+results says how many of each were found and deleted (or cancelled).
+If you Cancel the "title" question, the results table gets an extra
+"f-title" column (after Row Total) showing how many title files are in
+each folder group. It doesn't change the other columns or totals.
 
 How it groups and counts
 ------------------------
