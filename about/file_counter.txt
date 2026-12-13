@@ -14,6 +14,10 @@ How to use it
 2. Click "Select Directory and Run" and pick the folder to analyze.
 3. Answer the two cleanup questions (see below).
 4. Read the results in the box below.
+5. Once the tally is done, two buttons turn on:
+   - "Copy Whole Log" copies everything in the results box.
+   - "Copy Log Through Table" copies everything up to and including the
+     summary table, leaving out the per-folder listing.
 
 Cleanup before counting
 -----------------------
