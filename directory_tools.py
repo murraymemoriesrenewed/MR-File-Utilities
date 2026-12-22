@@ -1593,7 +1593,10 @@ def delete_files(paths, batch_size=500):
 # GUI - one application window, one tab per utility
 # ==========================================================================
 
-APP_TITLE = "Memories Renewed - Directory Tools"
+# Updated by build_exe.py: a fix adds 1 to the second number (2.9 -> 2.10),
+# a release adds 1 to the first and resets the second (2.4 -> 3.0).
+APP_VERSION = "2.0"
+APP_TITLE = f"Memories Renewed - Directory Tools - Version {APP_VERSION}"
 
 # Relative paths (no drive letters or fixed folders). Each one is looked up
 # from the current working folder first, then from the folder this program
