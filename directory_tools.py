@@ -2708,9 +2708,20 @@ class FileCounterTab(ttk.Frame):
         path = choose_directory(self, "Select directory to count")
         if path:
             self.dir_var.set(path)
+            self._reset_results()
+            self.status_var.set("Ready - click Run File Counter.")
 
     def _clear(self):
         self.output_box.delete("1.0", tk.END)
+
+    def _reset_results(self):
+        """Drop the previous run's results so they can't be mistaken for (or
+        copied as) the results of the directory now selected."""
+        self._clear()
+        self.full_log = ""
+        self.summary_log = ""
+        self.copy_all_button.config(state="disabled")
+        self.copy_table_button.config(state="disabled")
 
     def _set_busy(self, busy):
         state = "disabled" if busy else "normal"
@@ -2735,8 +2746,7 @@ class FileCounterTab(ttk.Frame):
             return
 
         search_terms = FORMAT_SEARCH_TERMS[fmt]
-        self.copy_all_button.config(state="disabled")
-        self.copy_table_button.config(state="disabled")
+        self._reset_results()  # also covers a typed or pasted path
         self._set_busy(True)
         try:
             # Steps 1-6: offer to delete "(1)" duplicates, then "title" files.
