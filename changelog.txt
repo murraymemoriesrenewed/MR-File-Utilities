@@ -1,0 +1,20 @@
+DIRECTORY TOOLS - CHANGE LOG
+============================
+Newest version first. build_exe.py adds an entry for each new version.
+
+Version 2.0 - 2026-12-22
+------------------------
+- The app now has a version number, shown in the title bar.
+- File Counter: before counting, offers to delete files whose name ends
+  with "(1)", then files with "title" in the name. Deleted files go to the
+  Recycle Bin (on a network drive Windows deletes them outright).
+- File Counter: the results start with how many "(1)" and "title" files
+  were found and deleted.
+- File Counter: if you keep the title files, the table gets an "f-title"
+  column that counts them.
+- File Counter: new "Copy Whole Log" and "Copy Log Through Table" buttons.
+- File Counter: new layout to match Master Fixer and Directory Truncater,
+  with the Delete / Cancel questions inside the tab instead of in pop-up
+  windows.
+- File Counter: the old results are cleared when you browse to a new
+  directory or start a new run.
