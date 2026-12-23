@@ -2,6 +2,14 @@ DIRECTORY TOOLS - CHANGE LOG
 ============================
 Newest version first. build_exe.py adds an entry for each new version.
 
+Version 2.1 - 2026-12-23
+------------------------
+- Metadata-er and Master Fixer: writing file properties is about twice as
+  fast on large TIFFs, because each file is now saved once instead of
+  twice.
+- Metadata-er and Master Fixer: a file that Windows briefly fails to save
+  is now retried automatically instead of being reported as failed.
+
 Version 2.0 - 2026-12-22
 ------------------------
 - The app now has a version number, shown in the title bar.

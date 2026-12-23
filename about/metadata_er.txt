@@ -63,14 +63,16 @@ Notes
     support (such as plain .txt, or PNG in many cases) are reported as
     failed in the log and summarised by file type at the end.
   * Read-only files, or files open in another program, will fail and are
-    listed in the log.
+    listed in the log. A file that is only briefly busy is retried first.
   * Hidden folders/files (names starting with ".") and Windows housekeeping
     files (Thumbs.db, desktop.ini) are skipped.
   * Only the fields you tick are written. Some file types, however, make
     Windows change a related field itself (for example filling Subject when
-    Title is written). After each file is written the program checks the
-    fields you did NOT tick and, if Windows changed one, puts it back as it
-    was. The summary says how many files needed this. If a file type links
+    Title is written). To prevent this, the program saves the fields you did
+    NOT tick with their existing values at the same time, so each file is
+    normally written only once. It then checks those fields and, if Windows
+    still changed one, puts it back with a second write. The summary says how
+    many files needed that. If a file type links
     the fields so tightly they cannot be separated, that file is reported
     as a failure instead of being left quietly altered.
   * There is no undo. Run Preview first, and try a copy of your files

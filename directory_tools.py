@@ -37,6 +37,7 @@ import re
 import subprocess
 import sys
 import threading
+import time
 import uuid
 import tkinter as tk
 import tkinter.font as tkfont
@@ -1595,7 +1596,7 @@ def delete_files(paths, batch_size=500):
 
 # Updated by build_exe.py: a fix adds 1 to the second number (2.9 -> 2.10),
 # a release adds 1 to the first and resets the second (2.4 -> 3.0).
-APP_VERSION = "2.0"
+APP_VERSION = "2.1"
 APP_TITLE = f"Memories Renewed - Directory Tools - Version {APP_VERSION}"
 
 # Relative paths (no drive letters or fixed folders). Each one is looked up
@@ -2946,6 +2947,14 @@ def _hresult_message(hr):
             f"(error 0x{code:08X}) - this file type may not support them")
 
 
+class PropertyWriteError(OSError):
+    """A Windows property call failed; `code` is its unsigned HRESULT."""
+
+    def __init__(self, hr):
+        super().__init__(_hresult_message(hr))
+        self.code = hr & 0xFFFFFFFF
+
+
 class WindowsPropertyWriter:
     """Writes Title / Subject / Comments via the Windows property system.
 
@@ -3011,7 +3020,7 @@ class WindowsPropertyWriter:
     @staticmethod
     def _check(hr):
         if hr < 0:
-            raise OSError(_hresult_message(hr))
+            raise PropertyWriteError(hr)
 
     @staticmethod
     def _method(pps, index, prototype):
@@ -3048,10 +3057,6 @@ class WindowsPropertyWriter:
         finally:
             self._clear_pv(ctypes.byref(variant))
 
-    def _read_string(self, pps, key):
-        """Current text value of a property, or None if empty/unreadable."""
-        return self._read_state(pps, key)[1]
-
     def _states(self, path, names):
         """{field: state} read from a freshly opened (read-only) store, so
         what Windows actually saved is seen rather than a cached value."""
@@ -3061,9 +3066,10 @@ class WindowsPropertyWriter:
         finally:
             self._release(pps)
 
-    def _put_back(self, path, wanted):
-        """Set each field in `wanted` ({field: (kind, text)}) back to the
-        given state, then commit."""
+    def _write_states(self, path, wanted, optional=()):
+        """Set each field in `wanted` ({field: (kind, text)}) to the given
+        state, then commit once. A field in `optional` that this file type
+        won't accept is skipped instead of failing the file."""
         pps = self._open_store(path, self.GPS_READWRITE)
         try:
             set_value = self._method(pps, 6, self._SETVALUE)
@@ -3073,60 +3079,68 @@ class WindowsPropertyWriter:
                 variant = (_string_variant(text, self._alloc) if kind == "string"
                            else _PROPVARIANT())                # vt 0 = VT_EMPTY = clear
                 try:
-                    self._check(set_value(pps, ctypes.byref(key), ctypes.byref(variant)))
+                    hr = set_value(pps, ctypes.byref(key), ctypes.byref(variant))
+                    if name not in optional:
+                        self._check(hr)
                 finally:
                     self._clear_pv(ctypes.byref(variant))
             self._check(commit(pps))
         finally:
             self._release(pps)
 
+    # "The handle is invalid" / "in use by another program": these turn up now
+    # and then on a file that saves fine a moment later, so they are retried.
+    RETRY_CODES = (0x80070006, 0x80070020)
+    RETRY_DELAYS = (0.1, 0.5)
+
+    def _with_retry(self, action, *args):
+        for delay in self.RETRY_DELAYS:
+            try:
+                return action(*args)
+            except PropertyWriteError as exc:
+                if exc.code not in self.RETRY_CODES:
+                    raise
+            time.sleep(delay)
+        return action(*args)
+
     def __call__(self, path, values):
         """Set each {field_name: text} pair on `path`.
 
-        Fields that already hold exactly that text are left alone, and if
-        none need changing the file isn't rewritten at all (committing is
-        the slow part). Fields NOT in `values` must come out untouched: some
-        file types make Windows alter a related field (for example Subject
-        when Title is written), so after writing, the other fields are
-        checked and put back if they changed. Returns True if the file was
-        written, False if it was already up to date, or "restored" if it was
-        written and a field that should not have changed had to be put back.
+        If every field already holds exactly that text the file isn't
+        rewritten at all (committing is the slow part). Fields NOT in
+        `values` must come out untouched, but some file types make Windows
+        alter a related field (for example Subject when Title is written).
+        So the other fields are set to their existing values in the same
+        commit, which keeps it to one rewrite per file. They are checked
+        afterwards and, if any still changed, put back with a second write.
+        Returns True if the file was written, False if it was already up to
+        date, or "restored" if that second write was needed.
         """
-        others = [n for n in _PROPERTY_PIDS if n not in values]
-        pps = self._open_store(path, self.GPS_READWRITE)
-        try:
-            set_value = self._method(pps, 6, self._SETVALUE)   # IPropertyStore::SetValue
-            commit = self._method(pps, 7, self._COMMIT)        # IPropertyStore::Commit
-            before = {n: self._read_state(pps, _property_key(n)) for n in others}
-            changed = False
-            for field_name, text in values.items():
-                key = _property_key(field_name)
-                if self._read_string(pps, key) == text:
-                    continue
-                variant = _string_variant(text, self._alloc)
-                try:
-                    self._check(set_value(pps, ctypes.byref(key), ctypes.byref(variant)))
-                finally:
-                    self._clear_pv(ctypes.byref(variant))
-                changed = True
-            if changed:
-                self._check(commit(pps))
-        finally:
-            self._release(pps)
-
-        if not changed:
+        before = self._with_retry(self._states, path, list(_PROPERTY_PIDS))
+        wanted = {n: ("string", text) for n, text in values.items()}
+        if all(before[n] == state for n, state in wanted.items()):
             return False
+        others = [n for n in _PROPERTY_PIDS if n not in values]
+        keep = {n: before[n] for n in others if before[n][0] != "other"}
+
+        try:
+            self._with_retry(self._write_states, path, {**wanted, **keep}, tuple(keep))
+        except PropertyWriteError as exc:
+            if not keep or exc.code in self.RETRY_CODES:
+                raise
+            # This file type may object to the extra fields: write only the
+            # ones asked for, and let the check below handle the rest.
+            self._with_retry(self._write_states, path, wanted)
         if not others:
             return True
 
         # Did Windows alter any field we were not asked to touch?
-        after = self._states(path, others)
-        drifted = {n: before[n] for n in others
-                   if before[n][0] != "other" and after[n] != before[n]}
+        after = self._with_retry(self._states, path, others)
+        drifted = {n: state for n, state in keep.items() if after[n] != state}
         if not drifted:
             return True
-        self._put_back(path, drifted)
-        final = self._states(path, list(_PROPERTY_PIDS))
+        self._with_retry(self._write_states, path, drifted)
+        final = self._with_retry(self._states, path, list(_PROPERTY_PIDS))
         still_wrong = [METADATA_FIELD_LABELS[n] for n in drifted if final[n] != drifted[n]]
         lost = [METADATA_FIELD_LABELS[n] for n, t in values.items()
                 if final[n] != ("string", t)]
